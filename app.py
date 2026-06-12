@@ -41,10 +41,10 @@ st.markdown("""
   /* Inputs */
   .stSelectbox > div, .stTextInput > div, .stTextArea > div { font-size: 16px; }
   /* Severity badges */
-  .badge-high   { background:#fee2e2; color:#991b1b; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
-  .badge-medium { background:#fef3c7; color:#92400e; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
-  .badge-low    { background:#dcfce7; color:#166534; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
-  .badge-info   { background:#dbeafe; color:#1e40af; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-high   { background:#7f1d1d; color:#fca5a5; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-medium { background:#78350f; color:#fcd34d; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-low    { background:#14532d; color:#86efac; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-info   { background:#1e3a5f; color:#93c5fd; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
   /* Divider accent */
   hr { border-color: #00BDCF66; }
   /* Header branding */
@@ -57,7 +57,7 @@ st.markdown("""
   .datum-title {
     font-size: 1.8rem;
     font-weight: 800;
-    color: #1A1A1A;
+    color: #FFFFFF;
     letter-spacing: 0.04em;
     line-height: 1.1;
   }
