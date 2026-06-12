@@ -131,10 +131,12 @@ def page_setup():
     new_proj = None
     with st.form("setup_form"):
         st.markdown("**Project information**")
+        proj_no  = st.text_input("Project No.", placeholder="2024-001")
         name     = st.text_input("Project name *", placeholder="Frost Financial Center")
         address  = st.text_input("Address / location", placeholder="123 Main St, Round Rock TX")
         client   = st.text_input("Client")
-        engineer = st.text_input("Engineer of record", placeholder="Jane Smith, PE")
+        engineer = st.text_input("Reported by (Engineer)", placeholder="Jane Smith, PE")
+        attending = st.text_input("Attending", placeholder="Contractor rep, Site super")
 
         st.markdown("**Drawing sheets** — one per line: `SHEET | Title`")
         raw_sheets = st.text_area(
@@ -151,9 +153,13 @@ def page_setup():
                 if len(parts) == 2 and parts[0]:
                     sheets.append({"number": parts[0], "title": parts[1]})
             new_proj = {
-                "name": name.strip(), "address": address.strip(),
-                "client": client.strip(), "engineer": engineer.strip(),
-                "sheets": sheets,
+                "proj_no":   proj_no.strip(),
+                "name":      name.strip(),
+                "address":   address.strip(),
+                "client":    client.strip(),
+                "engineer":  engineer.strip(),
+                "attending": attending.strip(),
+                "sheets":    sheets,
             }
         elif submitted:
             st.error("Project name is required.")
@@ -360,9 +366,14 @@ def page_report():
     export = None
     with st.form("report_form"):
         st.markdown("**Report settings**")
-        visit_date   = st.date_input("Site visit date", value=datetime.today())
-        weather      = st.text_input("Weather / site conditions", placeholder="Sunny, 85°F, dry")
-        min_severity = st.select_slider(
+        visit_date    = st.date_input("Site visit date", value=datetime.today())
+        time_in_out   = st.text_input("Time (In / Out)", placeholder="8:00 AM / 11:30 AM")
+        areas_observed = st.text_input("Areas observed", placeholder="Level 3 deck, Grid C-F / 1-5")
+        progress      = st.text_area("Progress of work", height=80,
+                                      placeholder="Concrete pour in progress on Level 3...")
+        purpose       = st.text_area("Purpose of visit", height=80,
+                                      placeholder="Observe formwork and reinforcing prior to concrete pour...")
+        min_severity  = st.select_slider(
             "Include observations with severity ≥",
             options=["info", "low", "medium", "high"], value="low",
         )
@@ -377,7 +388,14 @@ def page_report():
         return
 
     with st.spinner("Building report…"):
-        docx_bytes = _build_docx(proj, filtered, str(visit_date), weather)
+        docx_bytes = _build_docx(
+            proj, filtered,
+            visit_date=str(visit_date),
+            time_in_out=time_in_out,
+            areas_observed=areas_observed,
+            progress=progress,
+            purpose=purpose,
+        )
 
     ts        = datetime.now().strftime("%Y%m%d_%H%M")
     safe_name = proj["name"].replace(" ", "_")
@@ -391,122 +409,159 @@ def page_report():
         use_container_width=True,
     )
 
-# ── Word doc builder ──────────────────────────────────────────────────────────
-def _build_docx(proj, observations, visit_date, weather) -> bytes:
+# ── Word doc builder — uses POR.docx as template ─────────────────────────────
+def _build_docx(proj, observations, visit_date, time_in_out="",
+                areas_observed="", progress="", purpose="") -> bytes:
     from docx import Document
-    from docx.shared import Inches, RGBColor
+    from docx.shared import Inches, Pt, RGBColor
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    import copy, os
 
-    doc = Document()
-    now = datetime.now().strftime("%B %d, %Y")
+    # Load template to inherit header (Datum logo), footer, page size, styles
+    template_path = os.path.join(os.path.dirname(__file__), "POR.docx")
+    doc = Document(template_path)
 
-    SEV_COLOR = {
-        "high":   RGBColor(0x99, 0x1b, 0x1b),
-        "medium": RGBColor(0x85, 0x4d, 0x0e),
-        "low":    RGBColor(0x16, 0x65, 0x34),
-        "info":   RGBColor(0x1e, 0x40, 0xaf),
-    }
+    # Clear all body content except the final sectPr (preserves header/footer refs)
+    body = doc.element.body
+    sect_pr = body.find(qn("w:sectPr"))
+    for child in list(body):
+        if child is not sect_pr:
+            body.remove(child)
 
-    obs_sorted = sorted(observations, key=lambda o: (SEV_ORDER.get(o.get("severity", "info"), 4), o.get("sheet_ref", "")))
-
-    # ── Cover ──
-    t = doc.add_heading("Field Inspection Report", 0)
-    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    def meta(label, value):
+    # Helper: add a run with bold label + normal value in one paragraph
+    def kv_para(label, value, bold_label=True):
         p = doc.add_paragraph()
-        p.add_run(f"{label}: ").bold = True
-        p.add_run(value or "—")
+        p.paragraph_format.space_after = Pt(2)
+        r1 = p.add_run(f"{label}:  ")
+        r1.bold = bold_label
+        r1.font.size = Pt(9)
+        r2 = p.add_run(value or "")
+        r2.font.size = Pt(9)
+        return p
 
-    meta("Project",         proj["name"])
-    meta("Address",         proj.get("address", ""))
-    meta("Client",          proj.get("client", ""))
-    meta("Engineer",        proj.get("engineer", ""))
-    meta("Site visit date", visit_date)
-    meta("Report date",     now)
-    meta("Weather",         weather)
-    doc.add_paragraph()
+    # Helper: add a page break paragraph
+    def page_break():
+        p = doc.add_paragraph()
+        run = p.add_run()
+        run.add_break(__import__("docx.enum.text", fromlist=["WD_BREAK_TYPE"])
+                      if False else None)
+        from docx.oxml import OxmlElement as OE
+        br = OE("w:br")
+        br.set(qn("w:type"), "page")
+        run._r.append(br)
 
-    # ── Summary ──
-    doc.add_heading("Summary", 1)
-    counts = {"high": 0, "medium": 0, "low": 0, "info": 0}
-    for o in observations:
-        counts[o.get("severity", "info")] += 1
+    obs_sorted = sorted(observations, key=lambda o: (
+        SEV_ORDER.get(o.get("severity", "info"), 4), o.get("sheet_ref", "")))
 
-    tbl = doc.add_table(rows=5, cols=2)
-    tbl.style = "Table Grid"
-    for i, (lbl, cnt) in enumerate([("Severity", "Count"), ("High", counts["high"]),
-                                     ("Medium", counts["medium"]), ("Low", counts["low"]),
-                                     ("Info", counts["info"])]):
-        tbl.rows[i].cells[0].text = lbl
-        tbl.rows[i].cells[1].text = str(cnt)
-        if i == 0:
-            for cell in tbl.rows[0].cells:
-                cell.paragraphs[0].runs[0].bold = True
-    doc.add_paragraph()
+    for idx, o in enumerate(obs_sorted):
+        sev     = o.get("severity", "info")
+        obs_num = f"{idx + 1}"
+        sev_txt = SEV_LABEL.get(sev, sev.upper())
 
-    # ── Observations grouped by sheet ──
-    by_sheet = {}
-    for o in obs_sorted:
-        by_sheet.setdefault(o.get("sheet_ref", "—"), []).append(o)
+        # ── Cover table (matches POR.docx layout) ──────────────────────────
+        tbl = doc.add_table(rows=6, cols=2)
+        tbl.style = "Table Grid"
+        tbl.autofit = False
 
-    counter = 1
-    for sheet, obs_list in by_sheet.items():
-        sheet_title = next((s["title"] for s in proj.get("sheets", []) if s["number"] == sheet), "")
-        doc.add_heading("Sheet " + sheet + (f" — {sheet_title}" if sheet_title else ""), 1)
+        # Set column widths  (total = 9360 DXA for 8.5" with 0.75" margins)
+        for row in tbl.rows:
+            row.cells[0].width = Inches(1.8)
+            row.cells[1].width = Inches(5.5)
 
-        for o in obs_list:
-            sev     = o.get("severity", "info")
-            obs_num = f"OBS-{counter:03d}"
-            counter += 1
+        def tbl_kv(row_idx, label, value):
+            c0, c1 = tbl.rows[row_idx].cells
+            c0.paragraphs[0].clear()
+            r = c0.paragraphs[0].add_run(label)
+            r.bold = True
+            r.font.size = Pt(9)
+            c1.paragraphs[0].clear()
+            r2 = c1.paragraphs[0].add_run(value or "")
+            r2.font.size = Pt(9)
 
-            h = doc.add_heading(f"{obs_num}  [{SEV_LABEL[sev]}]  {o.get('category','')}", 2)
-            for run in h.runs:
-                run.font.color.rgb = SEV_COLOR.get(sev, RGBColor(0, 0, 0))
+        tbl_kv(0, "PROJECT NO.",   proj.get("proj_no", ""))
+        tbl_kv(1, "PROJECT NAME:", proj.get("name", ""))
+        tbl_kv(2, "CLIENT:",       proj.get("client", ""))
+        tbl_kv(3, "REPORTED BY:",  proj.get("engineer", ""))
+        tbl_kv(4, "DATE:",         visit_date)
+        tbl_kv(5, "AREAS OBSERVED:", areas_observed)
 
-            def bold_line(label, value):
-                p = doc.add_paragraph()
-                p.add_run(f"{label}: ").bold = True
-                p.add_run(value or "—")
+        doc.add_paragraph()
 
-            bold_line("Sheet / Grid", f"{o.get('sheet_ref','—')} / {o.get('grid_ref','—')}")
-            bold_line("Severity",     SEV_LABEL[sev])
-            bold_line("Logged",       o.get("timestamp", "")[:19].replace("T", " "))
-            doc.add_paragraph(o.get("note", ""))
-
-            for ph in o.get("photos", []):
-                try:
-                    img_stream = io.BytesIO(ph["bytes"])
-                    doc.add_picture(img_stream, width=Inches(5.5))
-                    cap = doc.add_paragraph(f"{obs_num} — {o.get('sheet_ref','')} / {o.get('grid_ref','')}")
-                    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    cap.runs[0].italic = True
-                except Exception:
-                    pass
-
+        # ── Progress / Purpose (first obs only) ────────────────────────────
+        if idx == 0 and (progress or purpose):
+            if progress:
+                h = doc.add_paragraph()
+                h.add_run("PROGRESS OF WORK:").bold = True
+                doc.add_paragraph(progress)
+            if purpose:
+                h2 = doc.add_paragraph()
+                h2.add_run("PURPOSE OF VISIT:").bold = True
+                doc.add_paragraph(purpose)
             doc.add_paragraph()
 
-    # ── Punch list ──
-    doc.add_heading("Punch List", 1)
-    headers = ["#", "Sheet", "Grid", "Category", "Severity", "Description"]
-    tbl2 = doc.add_table(rows=1 + len(obs_sorted), cols=len(headers))
-    tbl2.style = "Table Grid"
-    for j, h in enumerate(headers):
-        tbl2.rows[0].cells[j].text = h
-        tbl2.rows[0].cells[j].paragraphs[0].runs[0].bold = True
+        # ── Observation heading ─────────────────────────────────────────────
+        head = doc.add_paragraph()
+        head.paragraph_format.space_after = Pt(4)
+        r = head.add_run(f"ITEM {obs_num}  —  {o.get('category', '').upper()}")
+        r.bold = True
+        r.font.size = Pt(11)
+        SEV_COLOR = {
+            "high":   RGBColor(0x99, 0x1b, 0x1b),
+            "medium": RGBColor(0x85, 0x4d, 0x0e),
+            "low":    RGBColor(0x16, 0x65, 0x34),
+            "info":   RGBColor(0x1e, 0x40, 0xaf),
+        }
+        r.font.color.rgb = SEV_COLOR.get(sev, RGBColor(0, 0, 0))
 
-    for i, o in enumerate(obs_sorted, 1):
-        row = tbl2.rows[i]
-        row.cells[0].text = str(i)
-        row.cells[1].text = o.get("sheet_ref", "—")
-        row.cells[2].text = o.get("grid_ref", "—")
-        row.cells[3].text = o.get("category", "—")
-        row.cells[4].text = SEV_LABEL.get(o.get("severity", "info"), "—")
-        row.cells[5].text = o.get("note", "")[:100]
+        kv_para("Sheet / Grid", f"{o.get('sheet_ref', '—')} / {o.get('grid_ref', '—')}")
+        kv_para("Severity",     sev_txt)
+        kv_para("Attending",    proj.get("attending", ""))
 
-    doc.add_paragraph()
-    p = doc.add_paragraph(f"Report generated by Field Inspector on {now}.")
-    p.runs[0].italic = True
+        doc.add_paragraph()
+
+        # ── Observation table (ITEM # | OBSERVATION | ACTION ITEM) ─────────
+        obs_tbl = doc.add_table(rows=2, cols=3)
+        obs_tbl.style = "Table Grid"
+        obs_tbl.autofit = False
+
+        # Header row
+        hdr = obs_tbl.rows[0]
+        for cell, txt in zip(hdr.cells, ["ITEM #", "OBSERVATION", "ACTION ITEM"]):
+            cell.paragraphs[0].clear()
+            run = cell.paragraphs[0].add_run(txt)
+            run.bold = True
+            run.font.size = Pt(9)
+            cell.width = Inches(0.7 if txt == "ITEM #" else 4.0 if txt == "OBSERVATION" else 2.9)
+
+        # Data row
+        data = obs_tbl.rows[1]
+        data.cells[0].paragraphs[0].add_run(obs_num).font.size = Pt(9)
+        data.cells[1].paragraphs[0].add_run(o.get("note", "")).font.size = Pt(9)
+        data.cells[2].paragraphs[0].add_run("").font.size = Pt(9)  # blank action item for engineer to fill
+
+        doc.add_paragraph()
+
+        # ── Photos ─────────────────────────────────────────────────────────
+        for ph in o.get("photos", []):
+            try:
+                img_stream = io.BytesIO(ph["bytes"])
+                doc.add_picture(img_stream, width=Inches(6.0))
+                cap = doc.add_paragraph(
+                    f"Photo — Item {obs_num}  |  Sheet {o.get('sheet_ref', '')} / Grid {o.get('grid_ref', '')}"
+                )
+                cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                for run in cap.runs:
+                    run.italic = True
+                    run.font.size = Pt(8)
+                doc.add_paragraph()
+            except Exception:
+                pass
+
+        # Page break between observations (not after last)
+        if idx < len(obs_sorted) - 1:
+            page_break()
 
     buf = io.BytesIO()
     doc.save(buf)
