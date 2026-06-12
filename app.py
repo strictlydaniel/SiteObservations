@@ -373,23 +373,14 @@ def page_report():
                                       placeholder="Concrete pour in progress on Level 3...")
         purpose       = st.text_area("Purpose of visit", height=80,
                                       placeholder="Observe formwork and reinforcing prior to concrete pour...")
-        min_severity  = st.select_slider(
-            "Include observations with severity ≥",
-            options=["info", "low", "medium", "high"], value="low",
-        )
         export = st.form_submit_button("📄  Build Word report", use_container_width=True, type="primary")
 
     if not export:
         return
 
-    filtered = [o for o in obs if SEV_ORDER.get(o.get("severity", "info"), 0) >= SEV_ORDER[min_severity]]
-    if not filtered:
-        st.warning("No observations match the selected severity filter.")
-        return
-
     with st.spinner("Building report…"):
         docx_bytes = _build_docx(
-            proj, filtered,
+            proj, obs,
             visit_date=str(visit_date),
             time_in_out=time_in_out,
             areas_observed=areas_observed,
@@ -400,7 +391,7 @@ def page_report():
     ts        = datetime.now().strftime("%Y%m%d_%H%M")
     safe_name = proj["name"].replace(" ", "_")
 
-    st.success(f"Report ready — {len(filtered)} observation(s).")
+    st.success(f"Report ready — {len(obs)} observation(s).")
     st.download_button(
         "⬇️  Download Word report (.docx)",
         data=docx_bytes,
@@ -445,10 +436,7 @@ def _build_docx(proj, observations, visit_date, time_in_out="",
     def page_break():
         p = doc.add_paragraph()
         run = p.add_run()
-        run.add_break(__import__("docx.enum.text", fromlist=["WD_BREAK_TYPE"])
-                      if False else None)
-        from docx.oxml import OxmlElement as OE
-        br = OE("w:br")
+        br = OxmlElement("w:br")
         br.set(qn("w:type"), "page")
         run._r.append(br)
 
