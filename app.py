@@ -16,7 +16,7 @@ st.set_page_config(
 )
 
 # Datum Engineers brand theme
-# Primary:   #C8A96E  (gold accent)
+# Primary:   #00BDCF  (gold accent)
 # Dark bg:   #1A1A2E
 # Card bg:   #16213E
 # Text:      #FFFFFF
@@ -28,14 +28,14 @@ st.markdown("""
     font-size: 16px;
     width: 100%;
     border-radius: 4px;
-    background-color: #C8A96E;
+    background-color: #00BDCF;
     color: #1A1A2E;
     font-weight: 700;
     border: none;
     letter-spacing: 0.03em;
   }
   .stButton > button:hover {
-    background-color: #b8945a;
+    background-color: #00a8b8;
     color: #1A1A2E;
   }
   /* Inputs */
@@ -46,7 +46,7 @@ st.markdown("""
   .badge-low    { background:#14532d; color:#86efac; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
   .badge-info   { background:#1e3a5f; color:#93c5fd; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
   /* Divider accent */
-  hr { border-color: #C8A96E44; }
+  hr { border-color: #00BDCF44; }
   /* Header branding */
   .datum-header {
     display: flex;
@@ -63,7 +63,7 @@ st.markdown("""
   }
   .datum-subtitle {
     font-size: 0.85rem;
-    color: #C8A96E;
+    color: #00BDCF;
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
