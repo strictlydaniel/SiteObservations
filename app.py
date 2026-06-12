@@ -1,5 +1,5 @@
 """
-Field Inspector — stateless site visit report tool.
+Site Observations — stateless site visit report tool by Datum Engineers.
 All data lives in session memory only. Export to Word doc and done.
 """
 
@@ -9,22 +9,76 @@ import io
 from datetime import datetime
 
 st.set_page_config(
-    page_title="Field Inspector",
-    page_icon="🏗️",
+    page_title="Site Observations | Datum Engineers",
+    page_icon="📐",
     layout="centered",
     initial_sidebar_state="collapsed",
 )
 
+# Datum Engineers brand theme
+# Primary:   #C8A96E  (gold accent)
+# Dark bg:   #1A1A2E
+# Card bg:   #16213E
+# Text:      #FFFFFF
 st.markdown("""
 <style>
-  .stButton > button { min-height: 48px; font-size: 16px; width: 100%; border-radius: 10px; }
+  /* Buttons */
+  .stButton > button {
+    min-height: 48px;
+    font-size: 16px;
+    width: 100%;
+    border-radius: 4px;
+    background-color: #C8A96E;
+    color: #1A1A2E;
+    font-weight: 700;
+    border: none;
+    letter-spacing: 0.03em;
+  }
+  .stButton > button:hover {
+    background-color: #b8945a;
+    color: #1A1A2E;
+  }
+  /* Inputs */
   .stSelectbox > div, .stTextInput > div, .stTextArea > div { font-size: 16px; }
-  .badge-high   { background:#fee2e2; color:#991b1b; padding:4px 12px; border-radius:20px; font-size:13px; font-weight:600; }
-  .badge-medium { background:#fef9c3; color:#854d0e; padding:4px 12px; border-radius:20px; font-size:13px; font-weight:600; }
-  .badge-low    { background:#dcfce7; color:#166534; padding:4px 12px; border-radius:20px; font-size:13px; font-weight:600; }
-  .badge-info   { background:#dbeafe; color:#1e40af; padding:4px 12px; border-radius:20px; font-size:13px; font-weight:600; }
+  /* Severity badges */
+  .badge-high   { background:#7f1d1d; color:#fca5a5; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-medium { background:#78350f; color:#fcd34d; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-low    { background:#14532d; color:#86efac; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  .badge-info   { background:#1e3a5f; color:#93c5fd; padding:4px 12px; border-radius:4px; font-size:13px; font-weight:700; letter-spacing:0.05em; }
+  /* Divider accent */
+  hr { border-color: #C8A96E44; }
+  /* Header branding */
+  .datum-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+  }
+  .datum-title {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+  }
+  .datum-subtitle {
+    font-size: 0.85rem;
+    color: #C8A96E;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
 </style>
 """, unsafe_allow_html=True)
+
+def datum_header(title, subtitle="Datum Engineers"):
+    st.markdown(f"""
+    <div class="datum-header">
+      <div class="datum-title">{title}</div>
+      <div class="datum-subtitle">{subtitle}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 CATEGORIES = [
@@ -71,7 +125,7 @@ def go(page, **kwargs):
 # PAGE: SETUP — project info (shown fresh each session)
 # ═══════════════════════════════════════════════════════════════════════════════
 def page_setup():
-    st.title("🏗️ Field Inspector")
+    datum_header("Site Observations", "Datum Engineers")
     st.caption("Fill in project info to get started. Nothing is saved — export your Word report when done.")
 
     new_proj = None
@@ -121,9 +175,7 @@ def page_project():
         if st.button("← Back"):
             go("setup")
     with col_title:
-        st.markdown(f"### {proj['name']}")
-        if proj.get("address"):
-            st.caption(proj["address"])
+        datum_header(proj['name'], proj.get("address") or "Datum Engineers")
 
     high   = sum(1 for o in obs if o["severity"] == "high")
     medium = sum(1 for o in obs if o["severity"] == "medium")
@@ -192,7 +244,7 @@ def page_capture():
         if st.button("← Back"):
             go("project", edit_id=None)
     with col_title:
-        st.markdown("### " + ("Edit observation" if existing else "New observation"))
+        datum_header("Edit Observation" if existing else "New Observation", "Datum Engineers")
 
     sheet_options = [f"{s['number']} — {s['title']}" for s in proj.get("sheets", [])]
     sheet_numbers = [s["number"] for s in proj.get("sheets", [])]
@@ -299,8 +351,7 @@ def page_report():
         if st.button("← Back"):
             go("project")
     with col_title:
-        st.markdown("### Export report")
-        st.caption(proj["name"])
+        datum_header("Export Report", proj["name"])
 
     if not obs:
         st.warning("No observations to export.")
